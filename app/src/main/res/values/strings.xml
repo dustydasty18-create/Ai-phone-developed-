@@ -1,0 +1,28 @@
+<resources>
+    <string name="app_name">PhoneAgent</string>
+    <string name="agent_service_description">Allows PhoneAgent to inspect your screen and perform taps, swipes, and text input to automate tasks you request.</string>
+    <string name="agent_hero_content_desc">PhoneAgent autonomous mobile control visual banner</string>
+    <string name="nav_console">Console</string>
+    <string name="nav_routines">Routines</string>
+    <string name="nav_history">History</string>
+    <string name="nav_settings">Settings</string>
+    <string name="status_service_active">Service Active</string>
+    <string name="status_service_off">Service Off</string>
+    <string name="status_overlay_active">Overlay Ready</string>
+    <string name="status_overlay_off">Overlay Off</string>
+    <string name="action_enable_service">Enable</string>
+    <string name="action_run_agent">Run Agent</string>
+    <string name="action_stop_agent">Stop</string>
+    <string name="action_save_routine">Save Routine</string>
+    <string name="action_clear_logs">Clear</string>
+    <string name="action_approve">Approve</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_create_routine">New Routine</string>
+    <string name="action_refine_ai">Refine with AI</string>
+    <string name="prompt_hint">Tell PhoneAgent what to automate on your phone…</string>
+    <string name="empty_history_title">No runs yet</string>
+    <string name="empty_history_subtitle">Run any automation from the Console or Routines tab to see step-by-step telemetry here.</string>
+    <string name="empty_routines_title">No matching routines</string>
+    <string name="empty_routines_subtitle">Create a custom automation routine or adjust your search filter.</string>
+    <string name="restricted_settings_tip">On Android 13+, if Accessibility is blocked for a sideloaded APK, open App Info, tap the 3-dot menu, and select Allow restricted settings.</string>
+</resources>

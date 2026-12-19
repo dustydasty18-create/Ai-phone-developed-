@@ -1,0 +1,6 @@
+{
+  "name": "PhoneAgent",
+  "description": "AI-powered Android phone automation agent using Accessibility Service and Gemini vision",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
