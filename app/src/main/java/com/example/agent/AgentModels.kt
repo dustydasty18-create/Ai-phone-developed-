@@ -30,7 +30,10 @@ data class AgentAction(
     val url: String = "",
     val settingKey: String = "",
     val message: String = "",
-    val riskLevel: String = "low"
+    val riskLevel: String = "low",
+    val planSteps: List<String> = emptyList(),
+    val currentPlanIndex: Int = 0,
+    val memoryNote: String = ""
 )
 
 data class AgentStepLog(

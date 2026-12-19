@@ -357,6 +357,71 @@ class PhoneAgentService : AccessibilityService() {
     fun openNotifications(): Boolean = performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)
     fun openQuickSettings(): Boolean = performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS)
 
+    suspend fun scrollDown(): Boolean {
+        val (w, h) = getScreenSize()
+        return swipe(w * 0.5f, h * 0.78f, w * 0.5f, h * 0.25f, durationMs = 380L)
+    }
+
+    suspend fun scrollUp(): Boolean {
+        val (w, h) = getScreenSize()
+        return swipe(w * 0.5f, h * 0.28f, w * 0.5f, h * 0.78f, durationMs = 380L)
+    }
+
+    fun pressEnter(elementId: Int? = null): Boolean {
+        val targetNode = if (elementId != null && elementId >= 0) {
+            lastElements.find { it.id == elementId }?.node
+        } else {
+            rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+                ?: lastElements.firstOrNull { it.isEditable }?.node
+        }
+        if (targetNode != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val ok = targetNode.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
+            if (ok) return true
+        }
+        return false
+    }
+
+    fun copyToClipboard(text: String): Boolean {
+        return try {
+            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            clipboard.setPrimaryClip(ClipData.newPlainText("PhoneAgent", text))
+            true
+        } catch (e: Exception) {
+            Log.e(TAG, "copyToClipboard failed", e)
+            false
+        }
+    }
+
+    fun pasteFromClipboard(elementId: Int? = null): Boolean {
+        val targetNode = if (elementId != null && elementId >= 0) {
+            lastElements.find { it.id == elementId }?.node
+        } else {
+            rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+                ?: lastElements.firstOrNull { it.isEditable }?.node
+        } ?: return false
+        targetNode.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+        targetNode.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        return targetNode.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+    }
+
+    fun shareText(text: String): Boolean {
+        return try {
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, text)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            val chooser = Intent.createChooser(intent, "Send PhoneAgent output").apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(chooser)
+            true
+        } catch (e: Exception) {
+            Log.e(TAG, "shareText failed", e)
+            false
+        }
+    }
+
     fun launchApp(packageName: String): Boolean {
         return try {
             val intent = packageManager.getLaunchIntentForPackage(packageName.trim()) ?: return false

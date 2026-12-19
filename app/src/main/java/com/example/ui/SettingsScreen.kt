@@ -274,6 +274,17 @@ fun SettingsScreen(
                         HorizontalDivider(color = telemetry.border)
 
                         SettingToggleRow(
+                            icon = Icons.Rounded.AutoAwesome,
+                            title = "Deep Planning Mode",
+                            subtitle = "Use stronger Gemini reasoning for hard multi-app workflows.",
+                            checked = settings.deepPlanningMode,
+                            testTag = "toggle_deep_planning",
+                            onCheckedChange = { enabled ->
+                                onUpdateSettings { it.copy(deepPlanningMode = enabled) }
+                            }
+                        )
+
+                        SettingToggleRow(
                             icon = Icons.Rounded.Speed,
                             title = "High-Speed Mode",
                             subtitle = "Use Gemini 3.5 Flash-Lite directly for faster simple taps.",
@@ -352,10 +363,10 @@ fun SettingsScreen(
                             Slider(
                                 value = settings.maxSteps.toFloat(),
                                 onValueChange = { value ->
-                                    onUpdateSettings { it.copy(maxSteps = value.roundToInt()) }
+                                    val snapped = ((value / 5f).roundToInt() * 5).coerceIn(5, 80)
+                                    onUpdateSettings { it.copy(maxSteps = snapped) }
                                 },
-                                valueRange = 5f..40f,
-                                steps = 6,
+                                valueRange = 5f..80f,
                                 modifier = Modifier.testTag("slider_max_steps")
                             )
                         }

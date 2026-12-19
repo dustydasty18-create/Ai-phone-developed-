@@ -26,16 +26,22 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Psychology
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.StickyNote2
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -370,6 +376,24 @@ fun ConsoleScreen(
                             }
                         }
                     }
+                }
+            }
+
+            // Active Plan Checklist Card
+            if (uiState.planSteps.isNotEmpty()) {
+                item(key = "active_plan") {
+                    ActivePlanCard(
+                        planSteps = uiState.planSteps,
+                        currentIndex = uiState.currentPlanIndex,
+                        runStatus = uiState.runStatus
+                    )
+                }
+            }
+
+            // Cross-app Scratchpad Memory Card
+            if (uiState.scratchpadMemory.isNotEmpty()) {
+                item(key = "scratchpad_memory") {
+                    ScratchpadMemoryCard(notes = uiState.scratchpadMemory)
                 }
             }
 
@@ -752,6 +776,141 @@ private fun StepLogCard(log: AgentStepLog) {
                         contentColor = accent
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActivePlanCard(
+    planSteps: List<String>,
+    currentIndex: Int,
+    runStatus: RunStatus
+) {
+    val telemetry = PhoneAgentThemeTokens.telemetry
+    Card(
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Checklist,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = "Active Plan",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                MonoBadge(
+                    text = "${if (runStatus == RunStatus.COMPLETED) planSteps.size else currentIndex.coerceIn(0, planSteps.size)}/${planSteps.size}",
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
+            planSteps.forEachIndexed { idx, stepText ->
+                val isDone = runStatus == RunStatus.COMPLETED || idx < currentIndex
+                val isActive = runStatus != RunStatus.COMPLETED && idx == currentIndex
+                Row(
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(
+                        imageVector = if (isDone) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                        contentDescription = null,
+                        tint = when {
+                            isDone -> telemetry.success
+                            isActive -> MaterialTheme.colorScheme.primary
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                        },
+                        modifier = Modifier
+                            .padding(top = 2.dp)
+                            .size(16.dp)
+                    )
+                    Text(
+                        text = stepText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = when {
+                            isActive -> MaterialTheme.colorScheme.onSurface
+                            isDone -> MaterialTheme.colorScheme.onSurfaceVariant
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+                        },
+                        fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScratchpadMemoryCard(notes: List<String>) {
+    val telemetry = PhoneAgentThemeTokens.telemetry
+    val clipboard = LocalClipboardManager.current
+    Card(
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        border = BorderStroke(1.dp, telemetry.success.copy(alpha = 0.35f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.StickyNote2,
+                        contentDescription = null,
+                        tint = telemetry.success,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = "Captured Notes",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
+                TextButton(
+                    onClick = {
+                        clipboard.setText(AnnotatedString(notes.joinToString("\n")))
+                    },
+                    modifier = Modifier.testTag("copy_notes_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.ContentCopy,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.size(4.dp))
+                    Text("Copy")
+                }
+            }
+            notes.forEach { note ->
+                Text(
+                    text = "• $note",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }

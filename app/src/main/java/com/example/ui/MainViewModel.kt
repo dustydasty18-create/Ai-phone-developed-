@@ -50,11 +50,14 @@ data class ConsoleUiState(
     val goalInput: String = "",
     val runStatus: RunStatus = RunStatus.IDLE,
     val currentStep: Int = 0,
-    val maxSteps: Int = 20,
+    val maxSteps: Int = 30,
     val lastSummary: String = "",
     val errorBanner: String? = null,
     val infoMessage: String? = null,
     val logs: List<AgentStepLog> = emptyList(),
+    val planSteps: List<String> = emptyList(),
+    val currentPlanIndex: Int = 0,
+    val scratchpadMemory: List<String> = emptyList(),
     val pendingConfirmation: PendingConfirmation? = null,
     val isOverlayGranted: Boolean = false,
     val isRefiningRoutine: Boolean = false,
@@ -118,6 +121,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update {
             it.copy(
                 logs = emptyList(),
+                planSteps = emptyList(),
+                currentPlanIndex = 0,
+                scratchpadMemory = emptyList(),
                 lastSummary = "",
                 currentStep = 0,
                 errorBanner = null,
@@ -316,6 +322,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 errorBanner = null,
                 infoMessage = null,
                 pendingConfirmation = null,
+                planSteps = emptyList(),
+                currentPlanIndex = 0,
+                scratchpadMemory = emptyList(),
                 logs = listOf(
                     AgentStepLog(
                         stepNumber = 0,
@@ -333,6 +342,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
         activeRunJob = viewModelScope.launch {
             val actionHistory = mutableListOf<String>()
+            val scratchpad = mutableListOf<String>()
+            var activePlan = emptyList<String>()
+            var activePlanIdx = 0
+            var lastUiHash = 0
+            var unchangedCount = 0
             val appsSummary = withContext(Dispatchers.IO) { service.getInstalledAppsSummary() }
             val screenSize = service.getScreenSize()
 
@@ -344,6 +358,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     service.updateOverlay("Step $step/${cfg.maxSteps}: Scanning")
 
                     val uiTree = service.scanScreenElements()
+                    val currentUiHash = uiTree.hashCode()
+                    if (step > 1 && currentUiHash == lastUiHash) {
+                        unchangedCount++
+                    } else {
+                        unchangedCount = 0
+                    }
+                    lastUiHash = currentUiHash
+                    val stuckWarning = when {
+                        unchangedCount >= 2 ->
+                            "Screen has not changed for $unchangedCount consecutive steps! Try a different approach: scroll_down, press_back, tap_xy, paste_clipboard, or launch_app."
+                        actionHistory.lastOrNull()?.endsWith("-> false") == true ->
+                            "The previous action (${actionHistory.last()}) failed! Adapt using tap_xy, scroll_down, copy_text + paste_clipboard, or press_back."
+                        else -> null
+                    }
+
                     val screenshot = if (cfg.useVisionScreenshots) {
                         service.takeScaledScreenshot()
                     } else {
@@ -366,14 +395,34 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             uiTreeText = uiTree,
                             screenshot = screenshot,
                             history = actionHistory,
+                            currentPlan = activePlan,
+                            currentPlanIndex = activePlanIdx,
+                            scratchpadMemory = scratchpad,
+                            stuckWarning = stuckWarning,
                             safetyGuardEnabled = cfg.safetyGuardEnabled,
-                            highSpeedMode = cfg.highSpeedMode
+                            highSpeedMode = cfg.highSpeedMode,
+                            deepPlanningMode = cfg.deepPlanningMode
                         )
                     } finally {
                         screenshot?.recycle()
                     }
                     val latency = System.currentTimeMillis() - stepStart
                     lastModel = modelUsed
+
+                    if (action.planSteps.isNotEmpty()) {
+                        activePlan = action.planSteps
+                        activePlanIdx = action.currentPlanIndex.coerceIn(0, activePlan.lastIndex)
+                    }
+                    if (action.memoryNote.isNotBlank() && scratchpad.lastOrNull() != action.memoryNote) {
+                        scratchpad.add(action.memoryNote)
+                    }
+                    _uiState.update {
+                        it.copy(
+                            planSteps = activePlan,
+                            currentPlanIndex = activePlanIdx,
+                            scratchpadMemory = scratchpad.toList()
+                        )
+                    }
 
                     appendLog(
                         step = step,
@@ -554,6 +603,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val ok = service.typeText(id, action.text)
                 "type_text(id=${id ?: "focus"}, \"${action.text.take(30)}\") -> $ok"
             }
+            "press_enter" -> {
+                val id = action.elementId.takeIf { it >= 0 }
+                "press_enter(id=${id ?: "focus"}) -> ${service.pressEnter(id)}"
+            }
+            "copy_text" -> {
+                val ok = service.copyToClipboard(action.text)
+                "copy_text(${action.text.length} chars) -> $ok"
+            }
+            "paste_clipboard" -> {
+                val id = action.elementId.takeIf { it >= 0 }
+                "paste_clipboard(id=${id ?: "focus"}) -> ${service.pasteFromClipboard(id)}"
+            }
+            "share_text" -> {
+                val ok = service.shareText(action.text)
+                delay(800L)
+                "share_text(${action.text.length} chars) -> $ok"
+            }
+            "scroll_down" -> "scroll_down() -> ${service.scrollDown()}"
+            "scroll_up" -> "scroll_up() -> ${service.scrollUp()}"
             "swipe" -> {
                 val ok = service.swipe(action.x, action.y, action.x2, action.y2)
                 "swipe(${action.x.toInt()},${action.y.toInt()} -> ${action.x2.toInt()},${action.y2.toInt()}) -> $ok"
