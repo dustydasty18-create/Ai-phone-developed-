@@ -207,6 +207,7 @@ fun PhoneAgentApp(viewModel: MainViewModel) {
                         settings = settings,
                         isServiceConnected = isServiceConnected,
                         isOverlayGranted = uiState.isOverlayGranted,
+                        debugAppCheckToken = viewModel.getLocalDebugToken(),
                         onUpdateSettings = viewModel::updateSettings,
                         onThemeChange = viewModel::setThemeMode,
                         onOpenAccessibility = viewModel::openAccessibilitySettings,

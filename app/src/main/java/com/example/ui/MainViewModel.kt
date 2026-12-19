@@ -15,6 +15,7 @@ import com.example.agent.PhoneAgentService
 import com.example.agent.RefinedRoutineResult
 import com.example.agent.RunStatus
 import com.example.ai.GeminiAgentBrain
+import com.example.ai.getDebugAppCheckToken
 import com.example.data.AgentRepository
 import com.example.data.AgentSettings
 import com.example.data.AgentSettingsStore
@@ -150,6 +151,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         app.startActivity(intent)
     }
+
+    fun getLocalDebugToken(): String? = getDebugAppCheckToken(getApplication())
 
     fun openAppInfoSettings() {
         val app = getApplication<Application>()
@@ -492,10 +495,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 Log.e(TAG, "Agent run failed", e)
                 finalStatus = RunStatus.FAILED
                 val rawMsg = e.localizedMessage.orEmpty()
-                finalSummary = if (rawMsg.contains("Default FirebaseApp is not initialized", ignoreCase = true)) {
-                    "Firebase config (app/google-services.json) is missing from this APK build. Re-push or add it to your GitHub build and reinstall."
-                } else {
-                    rawMsg.ifBlank { "Automation failed unexpectedly." }
+                finalSummary = when {
+                    rawMsg.contains("Default FirebaseApp is not initialized", ignoreCase = true) ->
+                        "Firebase config (app/google-services.json) is missing from this APK build. Add it to your GitHub build and reinstall."
+                    rawMsg.contains("App Check", ignoreCase = true) ->
+                        "App Check token isn't registered for this phone. Open Settings → Copy Debug Token and add it in Firebase Console → App Check → Manage debug tokens."
+                    else ->
+                        rawMsg.ifBlank { "Automation failed unexpectedly." }
                 }
                 appendLog(stepsTaken, LogType.ERROR, "Execution error", finalSummary, "ERROR")
             } finally {

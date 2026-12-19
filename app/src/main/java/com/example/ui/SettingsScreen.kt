@@ -17,7 +17,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccessibilityNew
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Shield
@@ -53,6 +61,7 @@ fun SettingsScreen(
     settings: AgentSettings,
     isServiceConnected: Boolean,
     isOverlayGranted: Boolean,
+    debugAppCheckToken: String?,
     onUpdateSettings: ((AgentSettings) -> AgentSettings) -> Unit,
     onThemeChange: (ThemeMode) -> Unit,
     onOpenAccessibility: () -> Unit,
@@ -212,6 +221,55 @@ fun SettingsScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+
+                        if (!debugAppCheckToken.isNullOrBlank()) {
+                            val clipboard = LocalClipboardManager.current
+                            var copied by remember { mutableStateOf(false) }
+                            Surface(
+                                shape = MaterialTheme.shapes.small,
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = "Phone Debug App Check Token",
+                                        style = MaterialTheme.typography.titleSmall
+                                    )
+                                    Text(
+                                        text = debugAppCheckToken,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "In Firebase Console → App Check → Apps → com.aistudio.phoneagent.zxqmkt → ⋮ Manage debug tokens, paste this once to authorize this phone.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    OutlinedButton(
+                                        onClick = {
+                                            clipboard.setText(AnnotatedString(debugAppCheckToken))
+                                            copied = true
+                                        },
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("copy_debug_token_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.ContentCopy,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.size(8.dp))
+                                        Text(if (copied) "Token Copied!" else "Copy Debug Token")
+                                    }
+                                }
+                            }
+                        }
 
                         HorizontalDivider(color = telemetry.border)
 

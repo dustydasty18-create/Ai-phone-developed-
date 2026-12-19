@@ -66,3 +66,28 @@ fun configureAppCheck(context: Context, intent: Intent?) {
         Log.e(TAG, "Failed to initialize Firebase App Check", e)
     }
 }
+
+fun getDebugAppCheckToken(context: Context): String? {
+    if (!BuildConfig.DEBUG) return null
+    return try {
+        if (FirebaseApp.getApps(context).isEmpty()) {
+            FirebaseApp.initializeApp(context)
+        }
+        val persistenceKey = FirebaseApp.getInstance().persistenceKey
+        val prefs = context.getSharedPreferences(
+            "$DEBUG_STORE_PREFIX$persistenceKey",
+            Context.MODE_PRIVATE
+        )
+        val existing = prefs.getString(DEBUG_SECRET_KEY, null)
+        if (!existing.isNullOrBlank()) {
+            existing
+        } else {
+            val generated = java.util.UUID.randomUUID().toString()
+            prefs.edit().putString(DEBUG_SECRET_KEY, generated).commit()
+            generated
+        }
+    } catch (e: Exception) {
+        Log.e(TAG, "Unable to read App Check debug token", e)
+        null
+    }
+}
