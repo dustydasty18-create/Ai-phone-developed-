@@ -491,7 +491,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             } catch (e: Exception) {
                 Log.e(TAG, "Agent run failed", e)
                 finalStatus = RunStatus.FAILED
-                finalSummary = e.localizedMessage ?: "Automation failed unexpectedly."
+                val rawMsg = e.localizedMessage.orEmpty()
+                finalSummary = if (rawMsg.contains("Default FirebaseApp is not initialized", ignoreCase = true)) {
+                    "Firebase config (app/google-services.json) is missing from this APK build. Re-push or add it to your GitHub build and reinstall."
+                } else {
+                    rawMsg.ifBlank { "Automation failed unexpectedly." }
+                }
                 appendLog(stepsTaken, LogType.ERROR, "Execution error", finalSummary, "ERROR")
             } finally {
                 service.hideOverlay()
